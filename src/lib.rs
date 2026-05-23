@@ -44,11 +44,29 @@ fn internal(input: TokenStream2) -> TokenStream2 {
     visitor.visit_expr_mut(&mut expr);
     let bodies = visitor.dict.values();
 
-    quote! {{#( #bodies );*; move #expr}}
+    match &expr {
+        Expr::Async(async_expr)=>{
+            let body = &async_expr.block;
+            quote! {{#( #bodies );*; async move #body}}
+        },
+        Expr::Closure(closure)=>{
+            if closure.asyncness.is_some(){
+                let body = &closure.body;
+                let inputs = &closure.inputs;
+                quote! {{#( #bodies );*; async move |#inputs| #body}}
+            }else{
+                quote! {{#( #bodies );*; move #expr}}    
+            }
+        },
+        _=>{
+            quote! {{#( #bodies );*; move #expr}}
+        }
+    }
+    
 }
 
 #[test]
-fn test1() {
+fn test_visitor() {
     use quote::ToTokens;
     let input_tokens = quote! {|x| { x * take!(s.clone()) }};
 
@@ -65,11 +83,35 @@ fn test1() {
 }
 
 #[test]
-fn test2() {
+fn test_closure_syntax() {
     let input_tokens = quote! {|x| { x * take!(s.clone()) }};
 
     let output = internal(input_tokens.into());
 
     let expected_code = quote! {{ let _shared0 = s.clone(); move |x| {x * _shared0}}};
+    assert_eq!(output.to_string(), expected_code.to_string());
+}
+
+
+#[test]
+fn test_async_syntax() {
+    let input_tokens = quote! {async { x * take!(s.clone()) }};
+
+    let output = internal(input_tokens.into());
+
+    let expected_code = quote! {{ let _shared0 = s.clone(); async move {x * _shared0}}};
+    assert_eq!(output.to_string(), expected_code.to_string());
+}
+
+
+
+
+#[test]
+fn test_async_closure_syntax() {
+    let input_tokens = quote! {async |x| { x * take!(s.clone()) }};
+
+    let output = internal(input_tokens.into());
+
+    let expected_code = quote! {{ let _shared0 = s.clone(); async move |x| {x * _shared0}}};
     assert_eq!(output.to_string(), expected_code.to_string());
 }
