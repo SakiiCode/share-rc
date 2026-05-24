@@ -4,6 +4,8 @@ Rust macro to assist with cloning into closures/async blocks.
 
 This is a slightly altered implementation of move expressions from [this proposal](https://rust-lang.github.io/rust-project-goals/2026/ergonomic-rc.html).
 
+Although curly braces also work, if parentheses are used (`share!()` and `take!()`), rustfmt can format the code inside the macro. 
+
 ## Usage
 
 ### Async blocks
